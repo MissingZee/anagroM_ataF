@@ -1361,6 +1361,7 @@ void Drive(int mode){
 }
 //performs the fanciest of all driving algorithms made by the one and only Fabian
 void fancyDrive(int mode){
+  fancyPlanning();
   int fancyResult = fancyDriving(mode);
   if(fancyResult==FRONT){
     runtile();
