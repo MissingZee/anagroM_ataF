@@ -64,7 +64,7 @@ int didDriveBefore=0;
 int demo = 0;
 unsigned int lastRefresh = 0;
 unsigned int lastPress = 0;
-bool isPaused = true;
+bool isPaused = false;
 
 //contains information about a singular field in the map
 class tile{
@@ -225,9 +225,9 @@ float lasersFront(){
   if(laser_front.getDistanceCentimeters()<=64){
     returnValue=laser_front.getDistanceCentimeters();
   }
-  else{
+  /*else{
     returnValue=laser_front_bottom.getDistanceCentimeters();
-  }
+  }*/
   return returnValue;
 }
 //checks, if the field in direction dir2 has already been visited(dir2=1->front,2->right,3->left)
@@ -513,16 +513,16 @@ void fancyPlanning(){
   if(isFree(true, NORTH) && maps[xc+1][yc].getOrder()==0){
     maps[xc+1][yc].setOrder(1);
   }
-  else if(isFree(true, EAST) && maps[xc][yc+1].getOrder()==0){
+  if(isFree(true, EAST) && maps[xc][yc+1].getOrder()==0){
     maps[xc][yc+1].setOrder(1);
   }
-  else if(isFree(true, SOUTH) && maps[xc-1][yc].getOrder()==0){
+  if(isFree(true, SOUTH) && maps[xc-1][yc].getOrder()==0){
     maps[xc-1][yc].setOrder(1);
   }
-  else if(isFree(true, WEST) && maps[xc][yc-1].getOrder()==0){
+  if(isFree(true, WEST) && maps[xc][yc-1].getOrder()==0){
     maps[xc][yc-1].setOrder(1);
   }
-  //maps[49/2][49/2].setOrder(1);
+  maps[xc][yc].setOrder(-1);
   //setting all already discovered fields (that aren't 1s) on a placeholder
   for(int y=0;y<=49;y++){
     for(int x=0;x<=49;x++){
@@ -673,7 +673,6 @@ void setup() {
   rb.initRBSensor(laser_left_back);
   rb.initRBSensor(laser_right_back);
   randomSeed(analogRead(0));
-  maps[25][25].setOrder(tileOrder);
   medikits.write(130);
   oled.clearBuffer();
   oled.setFont(u8g2_font_ncenB10_tr);
@@ -845,6 +844,22 @@ void oledValues(int modeAuto, String status){
       oled.print(ACCESSVARIABLE);
     } while(oled.nextPage());
   }
+  else if(DisplayMode==11){ //isFree
+    oled.nextPage();
+    oled.clear();
+    do{
+      oled.setCursor(0,15);
+      oled.print(status);
+      oled.setCursor(0,30);
+      oled.print("North: " + String(isFree(true, NORTH)));
+      oled.setCursor(0,45);
+      oled.print("East: " + String(isFree(true, EAST)));
+      oled.setCursor(0,60);
+      oled.print("South: " + String(isFree(true, SOUTH)));
+      oled.setCursor(80,30);
+      oled.print("W: " + String(isFree(true, WEST)));
+    } while(oled.nextPage());
+  }
   else{ //ERROR!!!
     oled.nextPage();
     oled.clear();
@@ -895,7 +910,7 @@ void compassAlign(){
   stop();
 }
 void Menu(int refreshRate = 500, String variableName = "variable"){
-  String status[10];
+  String status[11];
   status[0] = "laser";
   status[1] = "colour";
   status[2] = "compass";
@@ -906,13 +921,14 @@ void Menu(int refreshRate = 500, String variableName = "variable"){
   status[7] = "status";
   status[8] = "buttons";
   status[9] = variableName;
-  status[10] = "ERROR!";
+  status[10] = "isFree";
+  status[11] = "ERROR!";
   while(isPaused){
     if(lastRefresh+refreshRate<=millis()){
       lastRefresh = millis();
       oledValues(displayMode, status[displayMode-1]);
     }
-    if(displayMode==10){
+    if(displayMode==11){
       if(digitalRead(BUTTONUP)==LOW && lastPress+500<=millis()){
         lastPress = millis();
         ACCESSVARIABLE++;
@@ -931,9 +947,9 @@ void Menu(int refreshRate = 500, String variableName = "variable"){
       displayMode--;
     }
     if(displayMode<=0){
-      displayMode=10;
+      displayMode=11;
     }
-    else if(displayMode>=11){
+    else if(displayMode>=12){
       displayMode=1;
     }
     #if DEBUGLED==1
@@ -1395,7 +1411,7 @@ void loop(){
     Serial.println("compass: ");
     Serial.println(compass.getHeading());
     Serial.println("laser_front_bottom: ");
-    Serial.println(laser_front_bottom.getDistanceCentimeters());
+    //Serial.println(laser_front_bottom.getDistanceCentimeters());
     Serial.println("laser_right: ");
     Serial.println(laser_right.getDistanceCentimeters());
     Serial.println("laser_left: ");
@@ -1466,5 +1482,9 @@ void loop(){
     maps[xc][yc].setFloorColour('c');
   }
 //Driving:
-  fancyDrive(LEFT);
+  #if FANCY==1
+    fancyDrive(LEFT);
+  #else
+    Drive(4);
+  #endif
 }
