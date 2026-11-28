@@ -8,7 +8,9 @@ Servo medikits; //rbe0
 U8G2_SSD1306_128X64_NONAME_2_HW_I2C oled(U8G2_R0); //rbe1
 RBLaser laser_front(0, TYPE_SHORTRANGE); //rb00
 RBCompass compass(0); //rb01
+#if LONGRANGE==1
 RBLaser laser_front_bottom(1, TYPE_LONGRANGE); //rb10
+#endif
 #define CAMBOTTOM 1 //rb11
 RBLaser laser_right(2, TYPE_SHORTRANGE); //rb20
 #define CAMRIGHT 2 //rb21
@@ -48,6 +50,7 @@ RBLaser laser_left_back(6, TYPE_SHORTRANGE); //rb60
 #define CAMIGNORE 0 //if 1, any information provided by the camera will be ignored
 #define TESTMODE 0 //If >0, the robot only executes what is in the beginninng of void loop
 #define FANCY 1
+#define LONGRAGNGE 1 //0->front longrange ToF; 1->back longrange ToF
 #define ACCESSVARIABLE demo
 #define INDICATEFINISH 1 //If 0, the robot does not react to returning to its starting tile
 #define DEBUGLED 1 // If 1, some processes use the red, Arduino or RoCCI-Board LED for indicating stuff
@@ -148,14 +151,16 @@ void swap(int one, int two){
 //calculates the visible tiles from the front ToF-sensor value
 int visibleTiles(){
   int calc = (laser_front.getDistanceCentimeters()+15) / (TILESIZE+2);
-  //if(calc > 2){
-    //calc = (laser_front_bottom.getDistanceCentimeters()+15) / (TILESIZE+2);
-  //}
+  #if LONGRANGE==1
+  if(calc > 2){
+    calc = (laser_front_bottom.getDistanceCentimeters()+15) / (TILESIZE+2);
+  }
+  #endif
   return calc;
 }
 //calculates the visible tiles from the back ToF-sensor value
 int backVisibleTiles(){
-  return (laser_back.getDistanceCentimeters()+10) / TILESIZE+2;
+  return (laser_back.getDistanceCentimeters()+5) / (TILESIZE+2);
 }
 //says, if the value is about the tolerance around the goal
 bool tolerance(int value, int goal, double tolerance){ 
@@ -222,12 +227,14 @@ bool lasersRightFree(double distance = DISTANCE){
 }
 float lasersFront(){
   float returnValue = laser_front.getDistanceCentimeters();
+  #if LONGRANGE==1
   if(laser_front.getDistanceCentimeters()<=64){
     returnValue=laser_front.getDistanceCentimeters();
   }
-  /*else{
+  else{
     returnValue=laser_front_bottom.getDistanceCentimeters();
-  }*/
+  }
+  #endif
   return returnValue;
 }
 //checks, if the field in direction dir2 has already been visited(dir2=1->front,2->right,3->left)
@@ -478,7 +485,9 @@ String sensorsFine(){
   else if(laser_right.getDistanceCentimeters()>6000){returnString = "Laser-Right";}
   else if(laser_right_back.getDistanceCentimeters()>6000){returnString = "Laser-Right-Back";}
   else if(laser_front.getDistanceCentimeters()>6000){returnString = "Laser-Front";}
-  //else if(laser_front_bottom.getDistanceCentimeters()>6000){returnString = "Laser-Front-Bottom";}
+  #if LONGRANGE==1
+  else if(laser_front_bottom.getDistanceCentimeters()>6000){returnString = "Laser-Front-Bottom";}
+  #endif
   else if(laser_back.getDistanceCentimeters()>6000){returnString = "Laser-Back";}
   else if(compass.getHeading()==0){returnString = "Compass";}
   turn(-100); delay(300); stop();
@@ -697,7 +706,9 @@ void setup() {
   rb.init(false);
   rb.initRBSensor(laser_front);
   rb.initRBSensor(compass);
+  #if LONGRANGE==1
   rb.initRBSensor(laser_front_bottom);
+  #endif
   rb.initRBSensor(laser_right);
   rb.initRBSensor(laser_left);
   rb.initRBSensor(laser_back);
@@ -733,13 +744,17 @@ void oledValues(int modeAuto, String status){
       oled.setCursor(115,15);
       oled.print(vgd);
       oled.setCursor(0,30);
-      oled.print("F: " + String(laser_front.getDistanceCentimeters()) + " FB: " /*+ String(laser_front_bottom.getDistanceCentimeters())*/);
+      oled.print("F: " + String(laser_front.getDistanceCentimeters()) + " FB: "
+      #if LONNGRANGE==1
+       + String(laser_front_bottom.getDistanceCentimeters())
+      #endif
+      );
       oled.setCursor(0,45);
       oled.print("Left: " + String(laser_left.getDistanceCentimeters()));
       oled.setCursor(0,60);
       oled.print("Right: " + String(laser_right.getDistanceCentimeters()));
       oled.setCursor(95,60);
-      oled.print("T:" + String(visibleTiles()));
+      oled.print("T:" + String(backVisibleTiles()));
       oled.setCursor(80,45);
       oled.print(String(xc) + "x" + String(yc));
     } while(oled.nextPage());
@@ -1049,9 +1064,15 @@ void realign(){
 //the robot drives until it reaches the next tile
 void runtile(int speed = RUN){
   float plate_distance = ((visibleTiles() - 1) * TILESIZE)+10;
+  #if LONGRANGE==1
   while(lasersFront()>plate_distance){
+  #else
+  float plate_distance_back = ((backVisibleTiles() + 1) * TILESIZE)+10;
+  int startTiles = visibleTiles();
+  while((startTiles>2 && laser_back.getDistanceCentimeters()<plate_distance_back) || (startTiles<=2 && lasersFront()>plate_distance)){
+  #endif
     oledValues(1, "Runtile");
-    run(speed);
+    run(speed); 
     if(laser_left.getDistanceCentimeters()<9){ //prevents the robot from bumping into the left wall
       turn(TURN);
       delay(100);
@@ -1449,8 +1470,10 @@ void loop(){
     Serial.println(laser_front.getDistanceCentimeters());
     Serial.println("compass: ");
     Serial.println(compass.getHeading());
+    #if LONGRRANGE==1
     Serial.println("laser_front_bottom: ");
-    //Serial.println(laser_front_bottom.getDistanceCentimeters());
+    Serial.println(laser_front_bottom.getDistanceCentimeters());
+    #endif
     Serial.println("laser_right: ");
     Serial.println(laser_right.getDistanceCentimeters());
     Serial.println("laser_left: ");
