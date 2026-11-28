@@ -384,6 +384,42 @@ void blink(int interval, int blinkTimes){
     if(isPaused){break;}
   }
 }
+//returns the coordinates of tiles in relative directions around the robot
+int relCords(int direction, char coordinateType){
+  int frontTileX, frontTileY, rightTileX, rightTileY, leftTileX, leftTileY, backTileX, backTileY;
+  if(direction==FRONT){
+         if(vgd==NORTH){frontTileX=xc+1; frontTileY=yc;}
+    else if(vgd==EAST) {frontTileX=xc;   frontTileY=yc+1;}
+    else if(vgd==SOUTH){frontTileX=xc-1; frontTileY=yc;}
+    else					     {frontTileX=xc;   frontTileY=yc-1;}
+    if(coordinateType=='x'){return frontTileX;}
+    else{return frontTileY;}
+  }
+  else if(direction==RIGHT){
+         if(vgd==NORTH){rightTileX=xc;   rightTileY=yc+1;}
+    else if(vgd==EAST) {rightTileX=xc-1; rightTileY=yc;}
+    else if(vgd==SOUTH){rightTileX=xc;   rightTileY=yc-1;}
+    else					     {rightTileX=xc+1; rightTileY=yc;}
+    if(coordinateType=='x'){return rightTileX;}
+    else{return rightTileY;}
+  }
+  else if(direction==BACK){
+         if(vgd==NORTH){backTileX=xc-1;  backTileY=yc;}
+    else if(vgd==EAST) {backTileX=xc;    backTileY=yc-1;}
+    else if(vgd==SOUTH){backTileX=xc+1;  backTileY=yc;}
+    else					     {backTileX=xc;    backTileY=yc+1;}
+    if(coordinateType=='x'){return backTileX;}
+    else{return backTileY;}
+  }
+  else{
+         if(vgd==NORTH){leftTileX=xc;    leftTileY=yc-1;}
+    else if(vgd==EAST) {leftTileX=xc+1;  leftTileY=yc;}
+    else if(vgd==SOUTH){leftTileX=xc;    leftTileY=yc+1;}
+    else					     {leftTileX=xc-1;  leftTileY=yc;}
+    if(coordinateType=='x'){return leftTileX;}
+    else{return leftTileY;}
+  }
+}
 
 //second order spells:
 
@@ -522,7 +558,20 @@ void fancyPlanning(){
   if(isFree(true, WEST) && maps[xc][yc-1].getOrder()==0){
     maps[xc][yc-1].setOrder(1);
   }
-  maps[xc][yc].setOrder(-1);
+  //check if the whole field is already explored
+  bool isOne = false;
+  for(int y=0;y<=49;y++){
+    for(int x=0;x<=49;x++){
+      if(maps[x][y].getOrder()==1){
+        isOne=true;
+        break;
+      }
+    }
+    if(isOne==true){break;}
+  }
+  if(isOne==false){
+    maps[25][25].setOrder(1); //set the start field to 1
+  }
   //setting all already discovered fields (that aren't 1s) on a placeholder
   for(int y=0;y<=49;y++){
     for(int x=0;x<=49;x++){
@@ -531,8 +580,9 @@ void fancyPlanning(){
       }
     }
   }
-  bool planningFinished = false;
+  maps[xc][yc].setOrder(-1); //set the current field to the placeholder
   //set all placeholders to their respective new values spreading from the previously set 1s
+  bool planningFinished = false;
   for(int order=1;planningFinished==false/*order<=100*/;order++){
     //Serial.println("order: " + String(order));
     for(int y=0;y<=49;y++){
@@ -590,25 +640,6 @@ int fancyDriving(int preferredDirection = LEFT){
     smallest=maps[xc][yc-1].getOrder();
   }
 
-	//universalise some relative map variables
-	int frontTileX, frontTileY, rightTileX, rightTileY, leftTileX, leftTileY, backTileX, backTileY;
-		   if(vgd==NORTH){frontTileX=xc+1; frontTileY=yc;}
-	else if(vgd==EAST) {frontTileX=xc;   frontTileY=yc+1;}
-	else if(vgd==SOUTH){frontTileX=xc-1; frontTileY=yc;}
-	else					     {frontTileX=xc;   frontTileY=yc-1;}
-		   if(vgd==NORTH){backTileX=xc-1;  backTileY=yc;}
-	else if(vgd==EAST) {backTileX=xc;    backTileY=yc-1;}
-	else if(vgd==SOUTH){backTileX=xc+1;  backTileY=yc;}
-	else					     {backTileX=xc;    backTileY=yc+1;}
-		   if(vgd==NORTH){leftTileX=xc;    leftTileY=yc-1;}
-	else if(vgd==EAST) {leftTileX=xc+1;  leftTileY=yc;}
-	else if(vgd==SOUTH){leftTileX=xc;    leftTileY=yc+1;}
-	else					     {leftTileX=xc-1;  leftTileY=yc;}
-		   if(vgd==NORTH){rightTileX=xc;   rightTileY=yc+1;}
-	else if(vgd==EAST) {rightTileX=xc-1; rightTileY=yc;}
-	else if(vgd==SOUTH){rightTileX=xc;   rightTileY=yc-1;}
-	else					     {rightTileX=xc+1; rightTileY=yc;}
-	
   if(preferredDirection==RANDOM){
     int coincidence = random(RIGHT,FRONTRIGHT);
     if(coincidence==BACK){coincidence=FRONTLEFT;}
@@ -616,28 +647,28 @@ int fancyDriving(int preferredDirection = LEFT){
 	}
 
 	if(preferredDirection==LEFT){
-         if(smallest==maps[leftTileX][leftTileY].getOrder())  {return LEFT;}
-    else if(smallest==maps[frontTileX][frontTileY].getOrder()){return FRONT;}
-    else if(smallest==maps[rightTileX][rightTileY].getOrder()){return RIGHT;}
-    else if(smallest==maps[backTileX][backTileY].getOrder())  {return BACK;}
+         if(smallest==maps[relCords(LEFT, 'x')][relCords(LEFT, 'y')].getOrder())  {return LEFT;}
+    else if(smallest==maps[relCords(FRONT, 'x')][relCords(FRONT, 'y')].getOrder()){return FRONT;}
+    else if(smallest==maps[relCords(RIGHT, 'x')][relCords(RIGHT, 'y')].getOrder()){return RIGHT;}
+    else                                                      {return BACK;}
 	}
   else if(preferredDirection==RIGHT){
-         if(smallest==maps[rightTileX][rightTileY].getOrder()){return RIGHT;}
-    else if(smallest==maps[frontTileX][frontTileY].getOrder()){return FRONT;}
-    else if(smallest==maps[leftTileX][leftTileY].getOrder())  {return LEFT;}
-    else if(smallest==maps[backTileX][backTileY].getOrder())  {return BACK;}
+         if(smallest==maps[relCords(RIGHT, 'x')][relCords(RIGHT, 'y')].getOrder()){return RIGHT;}
+    else if(smallest==maps[relCords(FRONT, 'x')][relCords(FRONT, 'y')].getOrder()){return FRONT;}
+    else if(smallest==maps[relCords(LEFT, 'x')][relCords(LEFT, 'y')].getOrder())  {return LEFT;}
+    else                                                      {return BACK;}
 	}
   else if(preferredDirection==FRONTLEFT){
-         if(smallest==maps[frontTileX][frontTileY].getOrder()){return FRONT;}
-    else if(smallest==maps[leftTileX][leftTileY].getOrder())  {return LEFT;}
-    else if(smallest==maps[rightTileX][rightTileY].getOrder()){return RIGHT;}
-    else if(smallest==maps[backTileX][backTileY].getOrder())  {return BACK;}
+         if(smallest==maps[relCords(FRONT, 'x')][relCords(FRONT, 'y')].getOrder()){return FRONT;}
+    else if(smallest==maps[relCords(LEFT, 'x')][relCords(LEFT, 'y')].getOrder())  {return LEFT;}
+    else if(smallest==maps[relCords(RIGHT, 'x')][relCords(RIGHT, 'y')].getOrder()){return RIGHT;}
+    else                                                      {return BACK;}
 	}
   else if(preferredDirection==FRONTRIGHT){
-         if(smallest==maps[frontTileX][frontTileY].getOrder()){return FRONT;}
-    else if(smallest==maps[rightTileX][rightTileY].getOrder()){return RIGHT;}
-    else if(smallest==maps[leftTileX][leftTileY].getOrder())  {return LEFT;}
-    else if(smallest==maps[backTileX][backTileY].getOrder())  {return BACK;}
+         if(smallest==maps[relCords(FRONT, 'x')][relCords(FRONT, 'y')].getOrder()){return FRONT;}
+    else if(smallest==maps[relCords(RIGHT, 'x')][relCords(RIGHT, 'y')].getOrder()){return RIGHT;}
+    else if(smallest==maps[relCords(LEFT, 'x')][relCords(LEFT, 'y')].getOrder())  {return LEFT;}
+    else                                                      {return BACK;}
 	}
   else{
     return 10; //shouldn't happen
@@ -876,6 +907,14 @@ void fancyMapsWrite(){
   if(vgd == SOUTH){xc--;}
   if(vgd == EAST){yc++;}
   if(vgd == WEST){yc--;}
+  if(!isFree(true, NORTH)){maps[xc][yc].setWall(true, NORTH);}
+  else{maps[xc][yc].setWall(true, NORTH, false);}
+  if(!isFree(true, EAST)){maps[xc][yc].setWall(true, EAST);}
+  else{maps[xc][yc].setWall(true, EAST, false);}
+  if(!isFree(true, SOUTH)){maps[xc][yc].setWall(true, SOUTH);}
+  else{maps[xc][yc].setWall(true, SOUTH, false);}
+  if(!isFree(true, WEST)){maps[xc][yc].setWall(true, WEST);}
+  else{maps[xc][yc].setWall(true, WEST, false);}
   if(vgd >= 4){vgd = 0;}
   if(vgd < 0){vgd = 3;}
   fancyPlanning();
@@ -910,7 +949,7 @@ void compassAlign(){
   stop();
 }
 void Menu(int refreshRate = 500, String variableName = "variable"){
-  String status[11];
+  String status[12];
   status[0] = "laser";
   status[1] = "colour";
   status[2] = "compass";
@@ -954,7 +993,7 @@ void Menu(int refreshRate = 500, String variableName = "variable"){
     }
     #if DEBUGLED==1
       if(isPaused){digitalWrite(LED, HIGH);}
-      else if(!isPaused){digitalWrite(LED, LOW);}
+      else {digitalWrite(LED, LOW);}
     #endif
   }
 }
@@ -1402,7 +1441,7 @@ void loop(){
     Menu(500, "demo");
     #if DEBUGLED==1
       if(isPaused){digitalWrite(LED, HIGH);}
-      else if(!isPaused){digitalWrite(LED, LOW);}
+      else {digitalWrite(LED, LOW);}
     #endif
   #endif
   #if TESTMODE==1
