@@ -49,7 +49,7 @@ RBLaser laser_left_back(6, TYPE_SHORTRANGE); //rb60
 #define DANGEROUSZONE 1 //defines whether or not the robot enters the dangerous zone(0=>avoid)
 #define CAMIGNORE 0 //if 1, any information provided by the camera will be ignored
 #define TESTMODE 0 //If >0, the robot only executes what is in the beginninng of void loop
-#define FANCY 1
+#define FANCY 0
 #define LONGRAGNGE 1 //0->front longrange ToF; 1->back longrange ToF
 #define ACCESSVARIABLE demo
 #define INDICATEFINISH 1 //If 0, the robot does not react to returning to its starting tile
